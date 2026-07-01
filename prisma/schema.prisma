@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  user
+  admin
+  partner
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  password_hash   String
+  full_name       String
+  role            UserRole  @default(user)
+  credits_balance Int       @default(0)
+  created_at      DateTime  @default(now())
+  last_login      DateTime?
+
+  roteiros            Roteiro[]
+  credit_transactions CreditTransaction[]
+  subscriptions       Subscription[]
+}
+
+enum EstablishmentCategory {
+  restaurante
+  cafe
+  bar
+  museu
+  parque
+  ponto_turistico
+  loja
+  hotel
+  outro
+}
+
+model Establishment {
+  id                  String                @id @default(cuid())
+  name                String              @unique
+  category            EstablishmentCategory
+  address             String
+  latitude            Float
+  longitude           Float
+  description         String?
+  photos              Json?                 @default("[]")
+  opening_hours       Json?                 @default("{}")
+  is_active           Boolean               @default(true)
+  is_approved         Boolean               @default(false)
+  region              String?
+  average_price_range Int?                  @default(1)
+  cuisine_type        String?
+  created_at          DateTime              @default(now())
+  updated_at          DateTime              @updatedAt
+
+  roteiro_items RoteiroItem[]
+  subscriptions Subscription[]
+}
+
+model Roteiro {
+  id             String   @id @default(cuid())
+  user_id        String
+  user           User     @relation(fields: [user_id], references: [id])
+  title          String
+  duration       Int // em horas
+  start_location Json // {lat, lng, address}
+  created_at     DateTime @default(now())
+  is_public      Boolean  @default(false)
+
+  items RoteiroItem[]
+}
+
+model RoteiroItem {
+  id                  String        @id @default(cuid())
+  roteiro_id          String
+  roteiro             Roteiro       @relation(fields: [roteiro_id], references: [id], onDelete: Cascade)
+  establishment_id    String?
+  establishment       Establishment? @relation(fields: [establishment_id], references: [id])
+  order               Int
+  time_spent_estimate Int // em minutos
+  transport_mode      String? // carro, a_pe, transporte_publico
+  estimated_cost      Float? // custo estimado de transporte
+
+  @@unique([roteiro_id, order])
+}
+
+enum TransactionType {
+  purchase
+  usage
+  refund
+  bonus
+}
+
+model CreditTransaction {
+  id                       String          @id @default(cuid())
+  user_id                  String
+  user                     User            @relation(fields: [user_id], references: [id])
+  amount                   Int // quantidade de créditos
+  transaction_type         TransactionType
+  created_at               DateTime        @default(now())
+  description              String?
+  stripe_payment_intent_id String?
+}
+
+enum SubscriptionPlan {
+  basic
+  premium
+}
+
+enum SubscriptionStatus {
+  active
+  inactive
+  cancelled
+  expired
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  user_id                String
+  user                   User               @relation(fields: [user_id], references: [id])
+  establishment_id       String
+  establishment          Establishment      @relation(fields: [establishment_id], references: [id])
+  plan_type              SubscriptionPlan   @default(basic)
+  start_date             DateTime
+  end_date               DateTime?
+  status                 SubscriptionStatus @default(active)
+  stripe_subscription_id String?
+  created_at             DateTime           @default(now())
+}
