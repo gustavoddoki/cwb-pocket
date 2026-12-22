@@ -37,6 +37,8 @@ export function useAuth() {
       }
     }
     fetchUser()
+    window.addEventListener('account-change', fetchUser)
+    return () => window.removeEventListener('account-change', fetchUser)
   }, [])
 
   const logout = () => {

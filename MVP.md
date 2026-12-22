@@ -1,191 +1,42 @@
+# Curitiba guide and itinerary planner
 
-- **Frontend**: Aplicação React (com Next.js para SSR e otimização SEO) ou Vue.js. Responsivo, mobile-first.
-- **Backend**: Node.js (Express) ou Python (Django/Flask). Escolha: **Node.js + Express** para simplicidade e agilidade.
-- **Banco de Dados**: PostgreSQL (relacional) para usuários, estabelecimentos, roteiros, transações. Redis para cache de geocodificação e rotas (opcional).
-- **Hospedagem**: AWS (EC2, RDS) ou Vercel/Netlify (frontend) + Heroku/Railway (backend). Sugestão: utilizar contêineres Docker para facilidade.
+## Product scope
 
-### 3.2 Modelo de Dados (Entidades Principais)
+CWB Pocket focuses on visits within Curitiba. Visitors can browse a curated catalog by neighborhood and combine nearby parks, markets, cafés, museums, and landmarks into a walking itinerary based on their time and interests.
 
-- **User**: id, email, password_hash, full_name, credits_balance, created_at, last_login.
-- **Establishment**: id, name, category, address, latitude, longitude, description, photos (JSON array), opening_hours (JSON), is_active, is_approved, region (bairro), average_price_range, cuisine_type.
-- **Roteiro**: id, user_id, title, duration (hours), start_location (lat/lng), created_at, is_public (bool), items (JSON array – lista de places e ordem).
-- **RoteiroItem**: id, roteiro_id, establishment_id (ou place_id), order, time_spent_estimate (min), transport_mode, estimated_cost (opcional).
-- **CreditTransaction**: id, user_id, amount, transaction_type (purchase, usage, refund), created_at, stripe_payment_intent_id (se aplicável).
-- **Subscription**: id, establishment_id, plan_type (basic, premium), start_date, end_date, status, stripe_subscription_id.
+## Current implementation
 
-### 3.3 Integrações Externas
+| Area | Behavior |
+| --- | --- |
+| Guide | `/guide` displays active, approved Curitiba places. `GET /api/establishments` exposes the same catalog with category and neighborhood filters. |
+| Planner | `/itineraries/new` collects the starting address, local start time, available hours, and categories. `POST /api/itineraries` saves the route and its ordered stops. |
+| Optimizer | A nearest-neighbor heuristic picks stops that fit the time budget. It uses Haversine distance, an estimated walking pace of 5 km/h, and visit lengths by category. It reserves time for one meal break when the estimated itinerary crosses a meal-window boundary. |
+| History | `GET /api/itineraries` lists the signed-in user's saved routes. Previous routes retain their stop records after the Curitiba catalog migration. |
+| Optional guide notes | `POST /api/itineraries/[id]/guide` generates short, Brazilian Portuguese visitor tips using the local Codex CLI. |
+| Account and credits | Registration, login, and the credit dashboard predate the Curitiba pivot. The planner and local Codex guide have no app credit charge. The existing credit endpoint records simulated purchases. |
 
-#### a) Google Maps Platform
-- **Geocoding API**: converter endereços em coordenadas.
-- **Distance Matrix API**: calcular distâncias e tempo de viagem entre pontos (considerando trânsito em tempo real).
-- **Places API**: buscar atrações e restaurantes (usado como fallback ou para enriquecimento).
-- **Maps JavaScript API**: exibir mapas interativos (frontend).
-- **Atenção**: otimizar chamadas com cache para reduzir custos.
+The previous planner link at `/roteiro/novo` redirects to `/itineraries/new`. API clients should use `/api/itineraries` and the English `itinerary` and `itineraries` response keys.
 
-#### b) Estimativa de Tarifas (Uber/99)
-- Utilizar as próprias APIs públicas de estimativa (Uber Price API, 99 API) ou construir um modelo heurístico baseado em distância e fator horário (para MVP).
-- Sugestão: usar dados históricos médios por km e multiplicar por um fator de horário (ex: pico = 1.4, noturno = 1.2). Isso evita custos e simplifica.
+## Next product milestones
 
-#### c) Gateway de Pagamento
-- Stripe ou Asaas (para Brasil) para compra de créditos e assinaturas recorrentes.
-- Webhooks para processar eventos de pagamento.
+- Add source URLs and last-verified dates to each place. Use published opening hours to keep closed venues out of an itinerary.
+- Estimate street-level travel times for walking and Curitiba transit and show them alongside visit lengths.
+- Let visitors compare itineraries by neighborhood, available time, and interests. Add a place curation workflow as the catalog grows.
 
-#### d) Serviço de E-mail
-- SendGrid ou Amazon SES para envio de confirmações, recuperação de senha e marketing (opcional).
+## Provider boundary
 
-#### e) Autenticação
-- JWT para autenticação stateless. Opcional: OAuth2 com Google.
+The itinerary service owns the stop order and visit estimates. The guide provider receives a list of approved Curitiba stops and returns plain-text visitor tips. The endpoint authenticates the app user, checks itinerary ownership, and passes up to 12 ordered stop names, neighborhoods, and visit estimates. It never sends the user's account data, itinerary title, or starting address.
 
-### 3.4 Lógica de Geração de Roteiro (Core)
+The first provider invokes `codex exec` in a temporary directory, reuses the CLI's local ChatGPT authentication, and runs with a read-only sandbox and shell and web search disabled. It writes the last message to the temporary directory and deletes it after reading it. The integration permits a single job at a time, limits the response, and stops runs that exceed 90 seconds. The provider is opt-in, restricted to the loopback development server, and unavailable in production builds.
 
-1. **Coleta de entrada**: duração, interesses, ponto de partida.
-2. **Filtragem de estabelecimentos** (ativos e aprovados) com base em categoria/região.
-3. **Ordenação e agrupamento**:
-   - Exemplo: se interesse = gastronomia → priorizar restaurantes e cafés.
-   - Utilizar o algoritmo de *Traveling Salesman Problem* simplificado (vizinho mais próximo) para ordenar pontos de forma a minimizar distância total.
-4. **Alocação de tempo**: cada atração recebe um tempo estimado (ex: parque = 1.5h, museu = 2h), e entre elas insere pausas para alimentação se o horário for adequado (ex: almoço/jantar).
-5. **Cálculo de custo**: para cada trecho, estimar tarifa com base na distância e fator horário.
-6. **Validação**: garantir que o roteiro caiba no tempo total (com folga).
+A hosted version would need per-user authentication, account isolation, and usage handling before accepting customer subscriptions. Evaluate [Codex App Server](https://learn.chatgpt.com/docs/app-server) for deeper account integration and streaming.
 
-### 3.5 Sistema de Créditos
+## Catalog data
 
-- Tabela `User` com campo `credits_balance`.
-- Ações que consomem créditos são verificadas antes de processar.
-- Lógica de debitar créditos e registrar transação.
-- Pacotes pré-definidos (configuráveis via painel admin).
+The seed contains seven Curitiba locations with approximate coordinates for planning. It adds missing entries and preserves existing ones. Entries from the old demo catalog with no Curitiba city tag remain available in previously saved routes.
 
-### 3.6 Painel Administrativo
-
-- Interface separada para administradores (autenticação com role).
-- CRUD de estabelecimentos, usuários, pacotes de crédito.
-- Aprovação manual de novos estabelecimentos (curadoria).
-
----
-
-## 4. Fluxo do Usuário (Exemplo)
-
-1. Acessa o web app, vê a tela inicial com CTA "Montar meu roteiro".
-2. Preenche um formulário simples: duração, interesses, partida (digita endereço ou usa geolocalização).
-3. Clica em "Gerar Roteiro Gratuito" → recebe um roteiro básico (sem mapa, sem custos) sem custo.
-4. Visualiza o roteiro em lista, com atrações e horários sugeridos.
-5. Se desejar exportar para Google Maps ou ver tarifas, é solicitado que compre créditos.
-6. Faz o pagamento, recebe créditos, e agora pode realizar essas ações.
-7. Após o passeio, pode avaliar o roteiro (opcional).
-
----
-
-## 5. Tecnologias Recomendadas (Stack)
-
-### Frontend
-- **Next.js 14** (React) – com App Router para roteamento e SSR.
-- **Tailwind CSS** para estilização rápida e responsiva.
-- **React Hook Form** para formulários.
-- **Leaflet** ou **Google Maps React** para exibição de mapas (usando Maps JavaScript API).
-
-### Backend
-- **Node.js + Express** (TypeScript opcional, mas recomendado).
-- **Prisma ORM** para modelagem e interação com PostgreSQL.
-- **JWT** para autenticação.
-- **Bcrypt** para hash de senhas.
-- **Axios** para chamadas às APIs externas.
-- **Node-cache** ou **Redis** para cache de respostas da API (geocodificação, distâncias).
-
-### Banco de Dados
-- **PostgreSQL** (via Supabase ou AWS RDS).
-- **Redis** para cache e filas (se necessário).
-
-### Infraestrutura
-- **Docker** para containerização.
-- **GitHub Actions** para CI/CD.
-- Hospedagem:
-  - Frontend: **Vercel** (Next.js otimizado).
-  - Backend: **Railway** ou **AWS Elastic Beanstalk**.
-  - Banco: **Supabase** (PostgreSQL) ou **AWS RDS**.
-
-### Monitoramento e Logs
-- **Sentry** para erros (frontend e backend).
-- **Logtail** ou **Datadog** para logs estruturados.
-
----
-
-## 6. Considerações de Custos (APIs)
-
-- **Google Maps Platform**: estimar volume de requisições no MVP.
-  - Distance Matrix: ~$0.005 por elemento (origem-destino). Para roteiros com 5 atrações, ~25 elementos = $0.125 por roteiro.
-  - Geocoding: ~$0.005 por requisição.
-  - Places: ~$0.03 por detalhes.
-  - **Estratégia de redução**: cache de distâncias entre pontos populares (regiões) e uso de dados estáticos para atrações fixas.
-
-- **Pagamento**: taxa de transação (Stripe ~2.9% + R$0,30).
-
-- **Hospedagem**: estimar ~$50/mês inicial.
-
----
-
-## 7. Roteiro de Desenvolvimento (Sugestão para o Agente)
-
-### Fase 1: Setup e Estrutura Base
-- Configurar projeto Next.js com Tailwind.
-- Configurar backend Node.js/Express com Prisma e PostgreSQL (local).
-- Criar modelos de banco de dados iniciais.
-- Implementar autenticação JWT (cadastro/login).
-
-### Fase 2: Integrações com Google Maps
-- Implementar geocodificação e Distance Matrix com cache.
-- Criar serviço para buscar estabelecimentos (mockados inicialmente).
-
-### Fase 3: Lógica de Roteiro
-- Algoritmo de geração de roteiro (backtracking simplificado).
-- Endpoint POST `/api/roteiro` que recebe parâmetros e retorna roteiro.
-- Frontend: formulário e exibição do roteiro em lista.
-
-### Fase 4: Créditos e Pagamentos
-- Implementar compra de créditos via Stripe (checkout session).
-- Endpoints para debitar créditos nas ações avançadas.
-- Dashboard de usuário com saldo.
-
-### Fase 5: Painel Administrativo
-- Área restrita para curadores (aprovar estabelecimentos, ver usuários).
-- CRUD de estabelecimentos.
-
-### Fase 6: Parceiros (SaaS)
-- Cadastro de estabelecimentos com plano de assinatura (Stripe subscriptions).
-- Dashboard do parceiro com métricas básicas.
-
-### Fase 7: Testes e Otimizações
-- Testes unitários e de integração (Jest, Supertest).
-- Performance e cache.
-- Deploy em produção.
-
----
-
-## 8. Critérios de Aceitação do MVP
-
-- Usuário consegue criar roteiro gratuito em < 3 segundos.
-- O roteiro considera distâncias e tempos realistas.
-- A compra de créditos via Stripe funciona end-to-end.
-- O roteiro exportado para Google Maps abre a lista de paradas corretamente.
-- Parceiro consegue se cadastrar e ver seus dados no dashboard.
-- Administrador aprova/rejeita estabelecimentos.
-
----
-
-## 9. Próximos Passos (Pós-MVP)
-
-- Aplicativo nativo (React Native).
-- Recomendação baseada em IA mais avançada (aprendizado por feedback).
-- Parceria com plataformas de mobilidade (links afiliados).
-- Expansão para outras cidades.
-
----
-
-## 10. Observações Finais
-
-- **Curadoria Humana**: manter um banco de dados de estabelecimentos validados manualmente, com fotos e descrições de qualidade.
-- **SEO**: apostar em conteúdo (páginas de bairros, atrações) para atrair tráfego orgânico.
-- **Privacidade**: respeitar LGPD, com política de privacidade clara.
-- **Segurança**: usar HTTPS, sanitizar entradas, proteger rotas de admin.
-
----
-
-**Este documento serve como guia de desenvolvimento para o agente de IA. Qualquer dúvida ou ajuste, consultar o Product Owner.**
+- Jardim Botânico de Curitiba. [Curitiba Tourism](https://turismo.curitiba.pr.gov.br/noticias/natureza-cultura-e-gastronomia-fazem-de-curitiba-um-bom-destino-para-viagens-solo/84612)
+- Parque Tanguá, Passeio Público, and Ópera de Arame. [Curitiba parks and woodlands, page 1](https://turismo.curitiba.pr.gov.br/conteudos/parques-e-bosques/3/1) · [Curitiba parks and woodlands, page 2](https://turismo.curitiba.pr.gov.br/conteudos/parques-e-bosques/3/2)
+- Museu Oscar Niemeyer. [Museum visitor information](https://www.museuoscarniemeyer.org.br/visite)
+- Mercado Municipal de Curitiba. [Curitiba Tourism market directory](https://turismo.curitiba.pr.gov.br/conteudos/mercado-municipal/152/)
+- Café do Paço. [Curitiba Tourism café directory](https://turismo.curitiba.pr.gov.br/conteudos/bancos/cafes/27)

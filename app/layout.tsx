@@ -1,11 +1,12 @@
 import { Inter } from 'next/font/google'
 import './globals.css'
+import Header from '@/components/layout/Header'
 
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata = {
-  title: 'AppTour - Roteiros Inteligentes',
-  description: 'Crie roteiros personalizados para suas viagens',
+  title: 'CWB Pocket | Guia de Curitiba',
+  description: 'Descubra Curitiba e planeje roteiros a pé pela cidade.',
 }
 
 export default function RootLayout({
@@ -16,6 +17,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={inter.className}>
+        <Header />
         {children}
       </body>
     </html>

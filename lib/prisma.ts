@@ -4,7 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
 
 const connectionString = process.env['DATABASE_URL']
-const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } })
+const pool = new Pool({ connectionString })
 const adapter = new PrismaPg(pool)
 
 const globalForPrisma = globalThis as unknown as {

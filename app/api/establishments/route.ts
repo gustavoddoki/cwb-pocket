@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { EstablishmentCategory, Prisma } from '@prisma/client'
+import { curitibaCatalogFilter } from '@/lib/curitiba'
 import { prisma } from '@/lib/prisma'
 
 export async function GET(req: NextRequest) {
@@ -7,13 +9,13 @@ export async function GET(req: NextRequest) {
     const category = searchParams.get('category')
     const region = searchParams.get('region')
 
-    const where: any = {
-      is_active: true,
-      is_approved: true,
-    }
+    const where: Prisma.EstablishmentWhereInput = { ...curitibaCatalogFilter }
 
     if (category) {
-      where.category = category
+      if (!Object.values(EstablishmentCategory).includes(category as EstablishmentCategory)) {
+        return NextResponse.json({ error: 'Categoria inválida.' }, { status: 400 })
+      }
+      where.category = category as EstablishmentCategory
     }
 
     if (region) {

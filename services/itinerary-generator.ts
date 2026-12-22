@@ -1,27 +1,25 @@
-import { LatLng, Establishment, RoteiroItem } from '@/types'
+import type { LatLng, Establishment, ItineraryItem } from '@/types'
 import { getTimeEstimate, shouldAddMealBreak } from './time-allocation'
 import { haversineDistance } from './cost-calculator'
 
-// Algoritmo do Vizinho Mais Próximo (TSP simplificado)
+// Select the nearest unvisited stop that fits the remaining time.
 export function generateRoute(
-  establishments: Establishment[],
+  establishments: Pick<Establishment, 'id' | 'category' | 'latitude' | 'longitude'>[],
   startPoint: LatLng,
   maxDurationHours: number,
   startTime: Date
-): RoteiroItem[] {
-  const items: RoteiroItem[] = []
+): ItineraryItem[] {
+  const items: ItineraryItem[] = []
   const visited = new Set<string>()
   let currentLocation = startPoint
   let totalTime = 0
   let mealBreakAdded = false
   const maxDurationMinutes = maxDurationHours * 60
 
-  // Enquanto houver tempo e estabelecimentos não visitados
   while (totalTime < maxDurationMinutes) {
-    let nearest: Establishment | null = null
+    let nearest: (typeof establishments)[number] | null = null
     let minDistance = Infinity
 
-    // Encontrar o estabelecimento mais próximo não visitado
     for (const est of establishments) {
       if (visited.has(est.id)) continue
 
@@ -30,12 +28,14 @@ export function generateRoute(
         lng: est.longitude,
       })
 
-      // Tempo gasto no local + tempo de deslocamento estimado (assumindo 5km/h a pC)
+      // Estimate walking time at 5 km/h.
       const timeAtLocation = getTimeEstimate(est.category)
-      const travelTime = (distance / 1000 / 5) * 60 // minutos
+      const travelTime = (distance / 1000 / 5) * 60
       const totalItemTime = timeAtLocation + travelTime
 
-      if (totalTime + totalItemTime <= maxDurationMinutes && distance < minDistance) {
+      const projectedTime = totalTime + totalItemTime
+      const mealBreak = !mealBreakAdded && shouldAddMealBreak(startTime, projectedTime) ? 60 : 0
+      if (projectedTime + mealBreak <= maxDurationMinutes && distance < minDistance) {
         minDistance = distance
         nearest = est
       }
@@ -43,18 +43,15 @@ export function generateRoute(
 
     if (!nearest) break
 
-    // Adicionar ao roteiro
     const timeSpent = getTimeEstimate(nearest.category)
     items.push({
       id: `item-${items.length + 1}`,
       establishment_id: nearest.id,
       order: items.length + 1,
       time_spent_estimate: timeSpent,
-      transport_mode: 'a_pe',
-      estimated_cost: undefined, // Será calculado na Fase 2
+      transport_mode: 'walking',
     })
 
-    // Atualizar estado
     visited.add(nearest.id)
     currentLocation = {
       lat: nearest.latitude,
@@ -62,9 +59,8 @@ export function generateRoute(
     }
     totalTime += timeSpent + (minDistance / 1000 / 5) * 60
 
-    // Verificar se precisa adicionar pausa para refeição
     if (!mealBreakAdded && shouldAddMealBreak(startTime, totalTime)) {
-      totalTime += 60 // Adiciona 1 hora de pausa para refeição
+      totalTime += 60
       mealBreakAdded = true
     }
   }

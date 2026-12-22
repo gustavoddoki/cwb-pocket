@@ -22,26 +22,26 @@ model User {
   created_at      DateTime  @default(now())
   last_login      DateTime?
 
-  roteiros            Roteiro[]
+  itineraries         Itinerary[]
   credit_transactions CreditTransaction[]
   subscriptions       Subscription[]
 }
 
 enum EstablishmentCategory {
-  restaurante
+  restaurant @map("restaurante")
   cafe
   bar
-  museu
-  parque
-  ponto_turistico
-  loja
+  museum @map("museu")
+  park @map("parque")
+  landmark @map("ponto_turistico")
+  shop @map("loja")
   hotel
-  outro
+  other @map("outro")
 }
 
 model Establishment {
   id                  String                @id @default(cuid())
-  name                String              @unique
+  name                String
   category            EstablishmentCategory
   address             String
   latitude            Float
@@ -51,41 +51,47 @@ model Establishment {
   opening_hours       Json?                 @default("{}")
   is_active           Boolean               @default(true)
   is_approved         Boolean               @default(false)
+  city                String?
   region              String?
   average_price_range Int?                  @default(1)
   cuisine_type        String?
   created_at          DateTime              @default(now())
   updated_at          DateTime              @updatedAt
 
-  roteiro_items RoteiroItem[]
+  itinerary_items ItineraryItem[]
   subscriptions Subscription[]
+
+  @@unique([city, name])
 }
 
-model Roteiro {
+model Itinerary {
   id             String   @id @default(cuid())
   user_id        String
   user           User     @relation(fields: [user_id], references: [id])
   title          String
-  duration       Int // em horas
+  duration       Int // Hours
   start_location Json // {lat, lng, address}
   created_at     DateTime @default(now())
   is_public      Boolean  @default(false)
 
-  items RoteiroItem[]
+  items ItineraryItem[]
+
+  @@map("Roteiro")
 }
 
-model RoteiroItem {
+model ItineraryItem {
   id                  String        @id @default(cuid())
-  roteiro_id          String
-  roteiro             Roteiro       @relation(fields: [roteiro_id], references: [id], onDelete: Cascade)
+  itinerary_id        String @map("roteiro_id")
+  itinerary           Itinerary     @relation(fields: [itinerary_id], references: [id], onDelete: Cascade)
   establishment_id    String?
   establishment       Establishment? @relation(fields: [establishment_id], references: [id])
   order               Int
-  time_spent_estimate Int // em minutos
-  transport_mode      String? // carro, a_pe, transporte_publico
-  estimated_cost      Float? // custo estimado de transporte
+  time_spent_estimate Int // Minutes
+  transport_mode      String? // Transport mode
+  estimated_cost      Float? // Estimated transport cost
 
-  @@unique([roteiro_id, order])
+  @@unique([itinerary_id, order])
+  @@map("RoteiroItem")
 }
 
 enum TransactionType {
@@ -99,7 +105,7 @@ model CreditTransaction {
   id                       String          @id @default(cuid())
   user_id                  String
   user                     User            @relation(fields: [user_id], references: [id])
-  amount                   Int // quantidade de créditos
+  amount                   Int // Credit amount
   transaction_type         TransactionType
   created_at               DateTime        @default(now())
   description              String?

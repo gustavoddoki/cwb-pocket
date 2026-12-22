@@ -34,6 +34,7 @@ export default function SignupPage() {
       if (!data.token) throw new Error('A conta foi criada, mas não foi possível iniciar a sessão.')
 
       localStorage.setItem('token', data.token)
+      window.dispatchEvent(new Event('account-change'))
       router.push('/dashboard')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Não foi possível criar sua conta.')

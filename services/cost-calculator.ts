@@ -1,10 +1,10 @@
 import { LatLng } from '@/types'
 
-// Taxas base por km (em R$)
+// Base rates in BRL
 const BASE_RATE_PER_KM = 2.0
 const BASE_FARE = 2.5
 
-// Fatores de horário
+// Time-of-day multipliers
 const PEAK_MULTIPLIERS: Record<string, number> = {
   morning: 1.4, // 7h-9h
   afternoon: 1.4, // 17h-19h
@@ -32,7 +32,7 @@ export function calculateTripCost(distanceMeters: number, date: Date): number {
 }
 
 export function haversineDistance(point1: LatLng, point2: LatLng): number {
-  const R = 6371e3 // Raio da Terra em metros
+  const R = 6371e3 // Earth radius in meters
   const lat1 = point1.lat * (Math.PI / 180)
   const lat2 = point2.lat * (Math.PI / 180)
   const deltaLat = (point2.lat - point1.lat) * (Math.PI / 180)
@@ -43,5 +43,5 @@ export function haversineDistance(point1: LatLng, point2: LatLng): number {
     Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2)
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 
-  return R * c // Distância em metros
+  return R * c // Distance in meters
 }

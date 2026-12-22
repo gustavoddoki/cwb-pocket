@@ -1,58 +1,49 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { EstablishmentCategory } from '@prisma/client'
+import { EstablishmentCategory, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { verifyToken } from '@/lib/auth'
+import { getAuthenticatedUserId } from '@/lib/auth'
+import { CURITIBA, curitibaCatalogFilter } from '@/lib/curitiba'
 import { geocodeAddress } from '@/services/geocoding'
-import { generateRoute } from '@/services/roteiro-generator'
-import type { Establishment } from '@/types'
+import { generateRoute } from '@/services/itinerary-generator'
 
-type AuthToken = { userId?: string }
 const VALID_CATEGORIES = new Set(Object.values(EstablishmentCategory))
 
-function getUserId(req: NextRequest) {
-  const authorization = req.headers.get('authorization')
-  if (!authorization?.startsWith('Bearer ')) return null
-  try {
-    const payload = verifyToken(authorization.slice('Bearer '.length)) as AuthToken
-    return payload.userId || null
-  } catch {
-    return null
-  }
-}
-
-type RouteWithItems = Awaited<ReturnType<typeof findRoutes>>[number]
-
-function findRoutes(userId: string) {
-  return prisma.roteiro.findMany({
-    where: { user_id: userId },
-    orderBy: { created_at: 'desc' as const },
+const itineraryDetails = {
+  items: {
+    orderBy: { order: 'asc' },
     include: {
-      items: {
-        orderBy: { order: 'asc' as const },
-        include: {
-          establishment: {
-            select: { id: true, name: true, category: true, address: true, latitude: true, longitude: true, region: true },
-          },
-        },
+      establishment: {
+        select: { id: true, name: true, category: true, address: true, latitude: true, longitude: true, region: true, city: true },
       },
     },
+  },
+} satisfies Prisma.ItineraryInclude
+
+type ItineraryWithItems = Prisma.ItineraryGetPayload<{ include: typeof itineraryDetails }>
+
+function findItineraries(userId: string) {
+  return prisma.itinerary.findMany({
+    where: { user_id: userId },
+    orderBy: { created_at: 'desc' as const },
+    include: itineraryDetails,
   })
 }
 
-function serializeRoteiro(roteiro: RouteWithItems) {
-  const startLocation = roteiro.start_location as { address?: string }
-  const city = roteiro.items.find((item) => item.establishment?.region)?.establishment?.region
+function serializeItinerary(itinerary: ItineraryWithItems) {
+  const startLocation = itinerary.start_location as { address?: string }
+  const city = itinerary.items.find((item) => item.establishment?.city)?.establishment?.city
+    || itinerary.items.find((item) => item.establishment?.region)?.establishment?.region
     || startLocation.address?.split(',').at(-1)?.trim()
     || 'Destino'
-  return { ...roteiro, city }
+  return { ...itinerary, city }
 }
 
 export async function GET(req: NextRequest) {
-  const userId = getUserId(req)
+  const userId = getAuthenticatedUserId(req)
   if (!userId) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
   try {
-    const roteiros = await findRoutes(userId)
-    return NextResponse.json({ roteiros: roteiros.map(serializeRoteiro) })
+    const itineraries = await findItineraries(userId)
+    return NextResponse.json({ itineraries: itineraries.map(serializeItinerary) })
   } catch (error) {
     console.error('Error fetching routes:', error)
     return NextResponse.json({ error: 'Não foi possível carregar seus roteiros.' }, { status: 500 })
@@ -60,7 +51,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const userId = getUserId(req)
+  const userId = getAuthenticatedUserId(req)
   if (!userId) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
 
   try {
@@ -69,13 +60,15 @@ export async function POST(req: NextRequest) {
     const startAddress = typeof body.start_address === 'string' ? body.start_address.trim() : ''
     const region = typeof body.region === 'string' ? body.region.trim() : ''
     const duration = Number(body.duration)
-    const startTime = new Date(body.start_time)
+    const startTime = new Date(typeof body.start_time === 'string'
+      ? body.start_time.replace(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/, '$1:00-03:00')
+      : NaN)
     const categories = Array.isArray(body.categories)
       ? body.categories.filter((category: unknown): category is EstablishmentCategory =>
           typeof category === 'string' && VALID_CATEGORIES.has(category as EstablishmentCategory))
       : []
 
-    if (title.length < 3 || !startAddress || !Number.isFinite(duration) || duration < 1 || duration > 12) {
+    if (title.length < 3 || !startAddress || !Number.isInteger(duration) || duration < 1 || duration > 12) {
       return NextResponse.json({ error: 'Informe um título, endereço inicial e duração entre 1 e 12 horas.' }, { status: 400 })
     }
     if (Number.isNaN(startTime.getTime())) {
@@ -86,9 +79,9 @@ export async function POST(req: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Usuário não encontrado.' }, { status: 401 })
 
     const establishments = await prisma.establishment.findMany({
+      select: { id: true, name: true, address: true, category: true, latitude: true, longitude: true },
       where: {
-        is_active: true,
-        is_approved: true,
+        ...curitibaCatalogFilter,
         ...(region ? { region: { contains: region, mode: 'insensitive' as const } } : {}),
         ...(categories.length ? { category: { in: categories } } : {}),
       },
@@ -98,34 +91,33 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Não encontramos locais aprovados para esses filtros.' }, { status: 422 })
     }
 
+    const catalogStart = establishments.find((place) =>
+      [place.name, place.address].some((value) => value.toLowerCase() === startAddress.toLowerCase()),
+    )
     let startPoint: { lat: number; lng: number }
-    try {
-      startPoint = await geocodeAddress(startAddress)
-    } catch (error) {
-      console.warn('Geocoding unavailable, using route centroid:', error)
-      startPoint = {
-        lat: establishments.reduce((sum, item) => sum + item.latitude, 0) / establishments.length,
-        lng: establishments.reduce((sum, item) => sum + item.longitude, 0) / establishments.length,
+    let approximateStart = false
+    if (catalogStart) {
+      startPoint = { lat: catalogStart.latitude, lng: catalogStart.longitude }
+    } else {
+      try {
+        startPoint = await geocodeAddress(`${startAddress}, ${CURITIBA}, PR, Brasil`)
+      } catch (error) {
+        console.warn('Geocoding unavailable, using catalog centroid.', error)
+        approximateStart = true
+        startPoint = {
+          lat: establishments.reduce((sum, item) => sum + item.latitude, 0) / establishments.length,
+          lng: establishments.reduce((sum, item) => sum + item.longitude, 0) / establishments.length,
+        }
       }
     }
 
-    const generatedItems = generateRoute(
-      establishments.map((establishment) => ({
-        ...establishment,
-        description: establishment.description ?? undefined,
-        region: establishment.region ?? undefined,
-        average_price_range: establishment.average_price_range ?? undefined,
-        cuisine_type: establishment.cuisine_type ?? undefined,
-        photos: Array.isArray(establishment.photos) ? establishment.photos as string[] : [],
-        opening_hours: typeof establishment.opening_hours === 'object' && establishment.opening_hours
-          ? establishment.opening_hours as Establishment['opening_hours'] : {},
-      })), startPoint, duration, startTime)
+    const generatedItems = generateRoute(establishments, startPoint, duration, startTime)
 
     if (!generatedItems.length) {
       return NextResponse.json({ error: 'Nenhum local cabe no tempo informado. Aumente a duração ou mude o ponto inicial.' }, { status: 422 })
     }
 
-    const roteiro = await prisma.roteiro.create({
+    const itinerary = await prisma.itinerary.create({
       data: {
         user_id: userId,
         title,
@@ -141,15 +133,10 @@ export async function POST(req: NextRequest) {
           })),
         },
       },
-      include: {
-        items: {
-          orderBy: { order: 'asc' },
-          include: { establishment: { select: { id: true, name: true, category: true, address: true, latitude: true, longitude: true, region: true } } },
-        },
-      },
+      include: itineraryDetails,
     })
 
-    return NextResponse.json({ roteiro: serializeRoteiro(roteiro) }, { status: 201 })
+    return NextResponse.json({ itinerary: serializeItinerary(itinerary), approximateStart }, { status: 201 })
   } catch (error) {
     console.error('Error creating route:', error)
     return NextResponse.json({ error: 'Não foi possível criar o roteiro. Tente novamente.' }, { status: 500 })

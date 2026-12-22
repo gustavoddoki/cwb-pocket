@@ -32,6 +32,7 @@ export default function LoginPage() {
       if (!data.token) throw new Error('Não foi possível iniciar a sessão.')
 
       localStorage.setItem('token', data.token)
+      window.dispatchEvent(new Event('account-change'))
       router.push('/dashboard')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao fazer login')

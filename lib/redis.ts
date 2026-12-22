@@ -1,19 +1,19 @@
 import Redis from 'ioredis'
 
-const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379'
+const REDIS_URL = process.env.REDIS_URL
 
-export const redis = new Redis(REDIS_URL, {
+export const redis = REDIS_URL ? new Redis(REDIS_URL, {
+  lazyConnect: true,
   connectTimeout: 2000,
   maxRetriesPerRequest: 1,
-  enableOfflineQueue: false,
   retryStrategy: (times) => {
     if (times > 1) return null
     const delay = Math.min(times * 50, 2000)
     return delay
   },
-})
+}) : null
 
-redis.on('error', (err) => {
+redis?.on('error', (err) => {
   console.error('Redis Client Error', err)
 })
 

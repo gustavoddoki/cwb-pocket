@@ -15,7 +15,7 @@ import {
   ArrowUpRight
 } from 'lucide-react'
 
-interface Roteiro {
+interface Itinerary {
   id: string
   title: string
   duration: number
@@ -26,48 +26,48 @@ interface Roteiro {
 
 export default function DashboardPage() {
   const { user, loading: authLoading } = useAuth()
-  const [roteiros, setRoteiros] = useState<Roteiro[]>([])
+  const [itineraries, setItineraries] = useState<Itinerary[]>([])
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState({
-    totalRoteiros: 0,
+    totalItineraries: 0,
     totalCities: 0,
     totalHours: 0,
   })
 
   useEffect(() => {
     if (user) {
-      fetchRoteiros()
+      fetchItineraries()
     }
   }, [user])
 
-  const fetchRoteiros = async () => {
+  const fetchItineraries = async () => {
     try {
       const token = localStorage.getItem('token')
-      const response = await fetch('/api/roteiro', {
+      const response = await fetch('/api/itineraries', {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (response.ok) {
         const data = await response.json()
-        const roteirosList = data.roteiros || []
-        setRoteiros(roteirosList)
+        const itineraryList = data.itineraries || []
+        setItineraries(itineraryList)
         
-        const cities = new Set(roteirosList.map((r: Roteiro) => r.city)).size
-        const hours = roteirosList.reduce((acc: number, r: Roteiro) => acc + r.duration, 0)
+        const cities = new Set(itineraryList.map((r: Itinerary) => r.city)).size
+        const hours = itineraryList.reduce((acc: number, r: Itinerary) => acc + r.duration, 0)
         
         setStats({
-          totalRoteiros: roteirosList.length,
+          totalItineraries: itineraryList.length,
           totalCities: cities,
           totalHours: hours,
         })
       }
     } catch (error) {
-      console.error('Error fetching roteiros:', error)
+      console.error('Error fetching itineraries:', error)
     } finally {
       setLoading(false)
     }
   }
 
-  if (authLoading || loading) {
+  if (authLoading || (user && loading)) {
     return (
       <div className="container mx-auto py-12 flex items-center justify-center">
         <div className="flex items-center gap-3 text-muted-foreground">
@@ -102,7 +102,7 @@ export default function DashboardPage() {
   return (
     <div className="container mx-auto py-8 px-4">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Minha conta</h1>
         <p className="text-muted-foreground mt-1">Gerencie seus roteiros e créditos</p>
       </div>
 
@@ -132,7 +132,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-muted-foreground">Total de Roteiros</p>
-              <p className="text-3xl font-bold mt-1">{stats.totalRoteiros}</p>
+              <p className="text-3xl font-bold mt-1">{stats.totalItineraries}</p>
             </div>
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
               <Route className="h-5 w-5 text-primary" />
@@ -190,7 +190,7 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-semibold">Meus Roteiros</h2>
         <Link
-          href="/roteiro/novo"
+          href="/itineraries/new"
           className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           <Plus className="h-4 w-4" />
@@ -198,7 +198,7 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {roteiros.length === 0 ? (
+      {itineraries.length === 0 ? (
         <div className="rounded-xl border bg-card p-12 text-center shadow-sm">
           <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-4">
             <Route className="h-8 w-8 text-muted-foreground" />
@@ -208,7 +208,7 @@ export default function DashboardPage() {
             Crie seu primeiro roteiro e comece a planejar sua próxima viagem
           </p>
           <Link
-            href="/roteiro/novo"
+            href="/itineraries/new"
             className="inline-flex items-center gap-2 rounded-md bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
@@ -217,9 +217,9 @@ export default function DashboardPage() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {roteiros.map((roteiro) => (
+          {itineraries.map((itinerary) => (
             <motion.div
-              key={roteiro.id}
+              key={itinerary.id}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               whileHover={{ y: -2 }}
@@ -230,26 +230,26 @@ export default function DashboardPage() {
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
                     <MapPin className="h-4 w-4 text-primary" />
                   </div>
-                  <span className="text-sm font-medium">{roteiro.city}</span>
+                  <span className="text-sm font-medium">{itinerary.city}</span>
                 </div>
                 <ArrowUpRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
               
-              <h3 className="font-semibold mb-2">{roteiro.title}</h3>
+              <h3 className="font-semibold mb-2">{itinerary.title}</h3>
               
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5" />
-                  {roteiro.duration}h
+                  {itinerary.duration}h
                 </span>
                 <span className="flex items-center gap-1">
                   <MapPin className="h-3.5 w-3.5" />
-                  {roteiro.items?.length || 0} locais
+                  {itinerary.items?.length || 0} locais
                 </span>
               </div>
               
               <p className="text-xs text-muted-foreground mt-3">
-                Criado em {new Date(roteiro.created_at).toLocaleDateString('pt-BR')}
+                Criado em {new Date(itinerary.created_at).toLocaleDateString('pt-BR')}
               </p>
             </motion.div>
           ))}

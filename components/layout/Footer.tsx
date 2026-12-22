@@ -12,7 +12,7 @@ export default function Footer() {
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <MapPin className="h-4 w-4" />
               </div>
-              <span className="text-lg font-bold">AppTour</span>
+              <span className="text-lg font-bold">CWB Pocket</span>
             </Link>
             <p className="text-sm text-muted-foreground leading-relaxed">
               Crie roteiros personalizados e inteligentes para suas viagens com a ajuda da IA.
@@ -34,7 +34,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/roteiro/novo" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <Link href="/itineraries/new" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Criar Roteiro
                 </Link>
               </li>
@@ -79,7 +79,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t py-6 text-center text-sm text-muted-foreground">
-          AppTour 2025 - Todos os direitos reservados.
+          CWB Pocket 2025 - Todos os direitos reservados.
         </div>
       </div>
     </footer>

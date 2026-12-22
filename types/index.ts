@@ -1,22 +1,19 @@
-// Coordenadas geográficas
 export interface LatLng {
   lat: number
   lng: number
 }
 
-// Categorias de estabelecimento
 export type EstablishmentCategory =
-  | 'restaurante'
+  | 'restaurant'
   | 'cafe'
   | 'bar'
-  | 'museu'
-  | 'parque'
-  | 'ponto_turistico'
-  | 'loja'
+  | 'museum'
+  | 'park'
+  | 'landmark'
+  | 'shop'
   | 'hotel'
-  | 'outro'
+  | 'other'
 
-// Horário de funcionamento
 export interface OpeningHours {
   [day: string]: {
     open: string
@@ -24,7 +21,6 @@ export interface OpeningHours {
   }
 }
 
-// Estabelecimento
 export interface Establishment {
   id: string
   name: string
@@ -42,32 +38,29 @@ export interface Establishment {
   cuisine_type?: string
 }
 
-// Item de roteiro
-export interface RoteiroItem {
+export interface ItineraryItem {
   id: string
   establishment_id: string
   order: number
-  time_spent_estimate: number // em minutos
-  transport_mode?: 'carro' | 'a_pe' | 'transporte_publico'
+  time_spent_estimate: number // Minutes
+  transport_mode?: 'car' | 'walking' | 'public_transit'
   estimated_cost?: number
 }
 
-// Roteiro
-export interface Roteiro {
+export interface Itinerary {
   id: string
   user_id: string
   title: string
-  duration: number // em horas
+  duration: number // Hours
   start_location: {
     lat: number
     lng: number
     address: string
   }
-  items: RoteiroItem[]
+  items: ItineraryItem[]
   is_public: boolean
 }
 
-// Usuário
 export interface User {
   id: string
   email: string
@@ -76,7 +69,6 @@ export interface User {
   credits_balance: number
 }
 
-// Transação de crédito
 export interface CreditTransaction {
   id: string
   user_id: string

@@ -4,6 +4,19 @@ import jwt from 'jsonwebtoken'
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production'
 const SALT_ROUNDS = 10
 
+export function getAuthenticatedUserId(request: Request): string | null {
+  const authorization = request.headers.get('authorization')
+  if (!authorization?.startsWith('Bearer ')) return null
+  try {
+    const payload: unknown = verifyToken(authorization.slice('Bearer '.length))
+    return payload && typeof payload === 'object' && 'userId' in payload && typeof payload.userId === 'string'
+      ? payload.userId
+      : null
+  } catch {
+    return null
+  }
+}
+
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, SALT_ROUNDS)
 }
