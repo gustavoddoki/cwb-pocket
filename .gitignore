@@ -62,3 +62,5 @@ Thumbs.db
 *.sw?
 .cursorignore
 .cursorindexingignore
+# Generated Next.js type references
+next-env.d.ts

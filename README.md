@@ -4,10 +4,18 @@ CWB Pocket is a responsive travel guide and walking itinerary planner for Curiti
 
 ![CWB Pocket homepage showing the Curitiba Botanical Garden and attraction cards](docs/homepage.png)
 
+See the [Google Maps Platform integration plan](docs/google-maps.md) for upcoming place details, walking routes and interactive maps.
+
+## Mobile use
+
+Open the HTTPS site in Safari on iOS or Chrome on Android and choose **Add to Home Screen** from the share or browser menu. The app opens in standalone mode on supported devices. It requires a network connection. A local server bound to 127.0.0.1 is only accessible on the development computer.
+
+Swipe right to include a stop or left to skip it. Tap a card for details. Review your stops before signing in, then continue in the same tab to keep your selection. The visit total excludes walking time and breaks.
+
 ## Features
 
 - Explore attractions by category and search by place or neighborhood.
-- Build a walking itinerary from a starting point, visit preferences, and a time budget.
+- Swipe right to include a stop, swipe left to skip it, or tap a card for details. The planner orders the selected stops and checks the time budget before saving.
 - Save itineraries to a local account and revisit them from the dashboard.
 - Optionally generate visitor tips through Codex CLI in local development.
 
@@ -27,7 +35,7 @@ npm ci
 
 Start a local PostgreSQL instance with `npx prisma dev --name cwb-pocket` and keep it running. Use the printed PostgreSQL TCP URL as `DATABASE_URL`. You can also run `docker compose up -d db` and use the database URL in `.env.example`. [Local Prisma Postgres](https://www.prisma.io/docs/local-development/postgres)
 
-Copy `.env.example` to `.env` and set a local `JWT_SECRET`. The example database URL matches the Compose service. Apply the schema, seed the catalog, and start the app.
+Copy `.env.example` to `.env` and set `JWT_SECRET` to a random value of at least 32 characters. Generate one with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. The example database URL matches the Compose service. Apply the schema, seed the catalog, and start the app.
 
 ```sh
 npx prisma generate
@@ -55,6 +63,7 @@ The development integration uses the existing local ChatGPT login and its plan l
 
 ## Development
 
+- `npm test` checks route planning and authentication without a database or API keys.
 - `npm run typecheck` generates Next.js route types and checks TypeScript.
 - `npm run build` builds the production app.
 - [MVP.md](MVP.md) describes the current scope, provider boundary, and catalog sources.

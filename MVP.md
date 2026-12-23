@@ -9,11 +9,11 @@ CWB Pocket focuses on visits within Curitiba. Visitors can browse a curated cata
 | Area | Behavior |
 | --- | --- |
 | Guide | `/guide` displays active, approved Curitiba places. `GET /api/establishments` exposes the same catalog with category and neighborhood filters. |
-| Planner | `/itineraries/new` collects the starting address, local start time, available hours, and categories. `POST /api/itineraries` saves the route and its ordered stops. |
+| Planner | `/itineraries/new` collects the starting address, local start time, available hours, and selected places. `POST /api/itineraries` saves the route and its ordered stops. |
 | Optimizer | A nearest-neighbor heuristic picks stops that fit the time budget. It uses Haversine distance, an estimated walking pace of 5 km/h, and visit lengths by category. It reserves time for one meal break when the estimated itinerary crosses a meal-window boundary. |
 | History | `GET /api/itineraries` lists the signed-in user's saved routes. Previous routes retain their stop records after the Curitiba catalog migration. |
 | Optional guide notes | `POST /api/itineraries/[id]/guide` generates short, Brazilian Portuguese visitor tips using the local Codex CLI. |
-| Account and credits | Registration, login, and the credit dashboard predate the Curitiba pivot. The planner and local Codex guide have no app credit charge. The existing credit endpoint records simulated purchases. |
+| Accounts | Visitors can review selections as guests. Saving a route requires an account. Payments are outside the current scope. |
 
 The previous planner link at `/roteiro/novo` redirects to `/itineraries/new`. API clients should use `/api/itineraries` and the English `itinerary` and `itineraries` response keys.
 

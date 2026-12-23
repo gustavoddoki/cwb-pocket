@@ -1,7 +1,15 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production'
+export function isAuthConfigured(): boolean {
+  return (process.env.JWT_SECRET?.trim().length ?? 0) >= 32
+}
+
+function signingSecret(): string {
+  if (!isAuthConfigured()) throw new Error('JWT_SECRET requires at least 32 characters.')
+  return process.env.JWT_SECRET!.trim()
+}
+
 const SALT_ROUNDS = 10
 
 export function getAuthenticatedUserId(request: Request): string | null {
@@ -25,14 +33,10 @@ export async function comparePassword(password: string, hash: string): Promise<b
   return bcrypt.compare(password, hash)
 }
 
-export function generateToken(payload: object): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' })
+export function generateToken(payload: { userId: string }): string {
+  return jwt.sign(payload, signingSecret(), { algorithm: 'HS256', expiresIn: '7d' })
 }
 
-export function verifyToken(token: string): any {
-  return jwt.verify(token, JWT_SECRET)
-}
-
-export function generateRandomToken(): string {
-  return Math.random().toString(36).substring(2, 15)
+function verifyToken(token: string) {
+  return jwt.verify(token, signingSecret(), { algorithms: ['HS256'] })
 }

@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { generateToken, hashPassword } from '@/lib/auth'
+import { isAuthConfigured, generateToken, hashPassword } from '@/lib/auth'
 
 const MIN_PASSWORD_LENGTH = 8
 
 export async function POST(req: NextRequest) {
+  if (!isAuthConfigured()) {
+    return NextResponse.json({ error: 'Autenticação indisponível.' }, { status: 503 })
+  }
   try {
     const body = await req.json()
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''

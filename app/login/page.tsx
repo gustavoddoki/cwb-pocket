@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
@@ -11,6 +11,12 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
+  const [suffix, setSuffix] = useState('')
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('next') === 'planner') {
+      setSuffix('?next=planner')
+    }
+  }, [])
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -33,7 +39,7 @@ export default function LoginPage() {
 
       localStorage.setItem('token', data.token)
       window.dispatchEvent(new Event('account-change'))
-      router.push('/dashboard')
+      router.push(new URLSearchParams(window.location.search).get('next') === 'planner' ? '/itineraries/new#review' : '/dashboard')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao fazer login')
     } finally {
@@ -111,7 +117,7 @@ export default function LoginPage() {
           <div className="mt-6 text-center">
             <p className="text-sm text-muted-foreground">
               Não tem uma conta?{' '}
-              <Link href="/signup" className="font-semibold text-primary hover:underline">
+              <Link href={'/signup' + suffix} className="font-semibold text-primary hover:underline">
                 Crie uma conta
               </Link>
             </p>

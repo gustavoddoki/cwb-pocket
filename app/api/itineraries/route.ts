@@ -56,6 +56,11 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
+    const placeIds: unknown = body.placeIds
+    if (placeIds !== undefined && (!Array.isArray(placeIds) || !placeIds.length ||
+      placeIds.some(id => typeof id !== 'string' || !id) || new Set(placeIds).size !== placeIds.length)) {
+      return NextResponse.json({ error: 'Selecione pelo menos um lugar válido.' }, { status: 400 })
+    }
     const title = typeof body.title === 'string' ? body.title.trim() : ''
     const startAddress = typeof body.start_address === 'string' ? body.start_address.trim() : ''
     const region = typeof body.region === 'string' ? body.region.trim() : ''
@@ -82,18 +87,29 @@ export async function POST(req: NextRequest) {
       select: { id: true, name: true, address: true, category: true, latitude: true, longitude: true },
       where: {
         ...curitibaCatalogFilter,
+        ...(Array.isArray(placeIds) ? { id: { in: placeIds } } : {}),
         ...(region ? { region: { contains: region, mode: 'insensitive' as const } } : {}),
         ...(categories.length ? { category: { in: categories } } : {}),
       },
     })
 
+    if (Array.isArray(placeIds) && establishments.length !== placeIds.length) {
+      return NextResponse.json({ error: 'Um dos locais está indisponível. Atualize a seleção.' }, { status: 422 })
+    }
     if (!establishments.length) {
       return NextResponse.json({ error: 'Não encontramos locais aprovados para esses filtros.' }, { status: 422 })
     }
 
-    const catalogStart = establishments.find((place) =>
-      [place.name, place.address].some((value) => value.toLowerCase() === startAddress.toLowerCase()),
-    )
+    const catalogStart = await prisma.establishment.findFirst({
+      where: {
+        ...curitibaCatalogFilter,
+        OR: [
+          { name: { equals: startAddress, mode: 'insensitive' } },
+          { address: { equals: startAddress, mode: 'insensitive' } },
+        ],
+      },
+      select: { latitude: true, longitude: true },
+    })
     let startPoint: { lat: number; lng: number }
     let approximateStart = false
     if (catalogStart) {
@@ -113,6 +129,11 @@ export async function POST(req: NextRequest) {
 
     const generatedItems = generateRoute(establishments, startPoint, duration, startTime)
 
+    if (Array.isArray(placeIds) && generatedItems.length !== placeIds.length) {
+      return NextResponse.json({
+        error: 'O roteiro ultrapassa o tempo disponível. Aumente a duração ou remova uma parada.',
+      }, { status: 422 })
+    }
     if (!generatedItems.length) {
       return NextResponse.json({ error: 'Nenhum local cabe no tempo informado. Aumente a duração ou mude o ponto inicial.' }, { status: 422 })
     }

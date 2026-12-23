@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
@@ -9,6 +9,12 @@ export default function SignupPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
+  const [suffix, setSuffix] = useState('')
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('next') === 'planner') {
+      setSuffix('?next=planner')
+    }
+  }, [])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
@@ -35,7 +41,7 @@ export default function SignupPage() {
 
       localStorage.setItem('token', data.token)
       window.dispatchEvent(new Event('account-change'))
-      router.push('/dashboard')
+      router.push(new URLSearchParams(window.location.search).get('next') === 'planner' ? '/itineraries/new#review' : '/dashboard')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Não foi possível criar sua conta.')
     } finally {
@@ -79,7 +85,7 @@ export default function SignupPage() {
           </form>
 
           <div className="mt-4 text-center text-sm text-muted-foreground">
-            Já tem conta? <Link href="/login" className="font-semibold text-primary hover:underline">Fazer login</Link>
+            Já tem conta? <Link href={'/login' + suffix} className="font-semibold text-primary hover:underline">Fazer login</Link>
           </div>
         </div>
       </div>

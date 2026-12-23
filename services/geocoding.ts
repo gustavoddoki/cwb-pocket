@@ -1,9 +1,7 @@
-'use server'
-
 import { LatLng } from '@/types'
 import { redis } from '@/lib/redis'
 
-const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY ?? process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY
 
 export async function geocodeAddress(address: string): Promise<LatLng> {
   if (!GOOGLE_MAPS_API_KEY) throw new Error('Geocoding is not configured.')
@@ -13,7 +11,6 @@ export async function geocodeAddress(address: string): Promise<LatLng> {
   try {
     const cached = await redis?.get(cacheKey)
     if (cached) {
-      console.log('Geocoding cache hit')
       return JSON.parse(cached)
     }
   } catch (e) {
