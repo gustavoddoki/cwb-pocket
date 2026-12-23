@@ -2,6 +2,8 @@
 
 CWB Pocket is a responsive travel guide and walking itinerary planner for Curitiba, Brazil. Browse a curated catalog of parks, cultural attractions, and food stops, then build a route around your interests and available time.
 
+[Try the live demo](https://gustavoddoki.github.io/cwb-pocket/). Browse the swipe cards and build a walking itinerary without an account. The demo runs in your browser and provides estimated travel times.
+
 ![CWB Pocket homepage showing the Curitiba Botanical Garden and attraction cards](docs/homepage.png)
 
 See the [Google Maps Platform integration plan](docs/google-maps.md) for upcoming place details, walking routes and interactive maps.

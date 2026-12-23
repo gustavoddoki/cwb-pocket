@@ -10,9 +10,10 @@ type Props = {
   choices: boolean[]
   onChange: (choices: boolean[]) => void
   disabled: boolean
+  photoBase?: string
 }
 
-export default function PlaceDeck({ places, choices, onChange, disabled }: Props) {
+export default function PlaceDeck({ places, choices, onChange, disabled, photoBase = '/' }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const dragged = useRef(false)
   const x = useMotionValue(0)
@@ -50,7 +51,7 @@ export default function PlaceDeck({ places, choices, onChange, disabled }: Props
           onClick={event => {
             if (!dragged.current || event.detail === 0) dialog.current?.showModal()
           }}>
-          {place.photo && <img draggable={false} src={'/' + place.photo + '.webp'} alt="" className="pointer-events-none absolute inset-0 size-full object-cover" />}
+          {place.photo && <img draggable={false} src={photoBase + place.photo + '.webp'} alt="" className="pointer-events-none absolute inset-0 size-full object-cover" />}
           <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
           <motion.span style={{ opacity: include }} className="absolute top-5 left-5 rounded-full bg-lime-200 px-4 py-2 font-bold text-green-950">Incluir</motion.span>
           <motion.span style={{ opacity: skip }} className="absolute top-5 right-5 rounded-full bg-red-100 px-4 py-2 font-bold text-red-900">Pular</motion.span>
@@ -64,7 +65,7 @@ export default function PlaceDeck({ places, choices, onChange, disabled }: Props
           <button disabled={disabled} onClick={() => choose(true)} className="flex items-center justify-center gap-2 rounded-full bg-primary py-3 text-white"><Check size={19} /> Incluir</button>
         </div>
         <dialog ref={dialog} aria-label={place.name} className="m-auto w-[min(92vw,480px)] rounded-3xl text-foreground backdrop:bg-black/60">
-          {place.photo && <img src={'/' + place.photo + '.webp'} alt="" className="h-56 w-full object-cover" />}
+          {place.photo && <img src={photoBase + place.photo + '.webp'} alt="" className="h-56 w-full object-cover" />}
           <div className="space-y-4 p-6">
             <h2 className="text-2xl font-bold">{place.name}</h2>
             <p>{place.description}</p>

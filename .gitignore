@@ -64,3 +64,6 @@ Thumbs.db
 .cursorindexingignore
 # Generated Next.js type references
 next-env.d.ts
+
+# Cloudflare build output
+.cloudflare/

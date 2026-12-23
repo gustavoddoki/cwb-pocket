@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "test": "tsx --test tests/*.test.ts",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "build:demo": "node demo/build.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -36,6 +37,8 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
+    "postcss": "^8.5.15",
     "prisma": "^7.8.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
